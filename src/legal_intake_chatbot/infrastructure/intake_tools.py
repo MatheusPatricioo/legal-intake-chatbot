@@ -12,6 +12,8 @@ from legal_intake_chatbot.domain.intake_case import ClaimCategory
 CASE_SAVED = "case_saved"
 """In the session state: whether this conversation already has a saved case."""
 
+LAST_DAY = "last_day"
+"""In the session state: the deadline check_deadline computed, as DD/MM/YYYY."""
 REPORT = "report"
 QUESTION_ABOUT = {
     "what_happened": "o que aconteceu?",
@@ -83,7 +85,9 @@ class IntakeTools:
         tool_context.state[CASE_SAVED] = True
         return {"status": "saved", "next_step": NEXT_STEP_AFTER.get(claim_category, SAY_GOODBYE)}
 
-    def check_deadline(self, rule: str, started_on: str) -> dict[str, object]:
+    def check_deadline(
+        self, rule: str, started_on: str, tool_context: ToolContext
+    ) -> dict[str, object]:
         """Computes the last day to complain about a defective product or to return an online
         purchase. Useless for any other problem. Never compute the date yourself.
 
@@ -98,9 +102,11 @@ class IntakeTools:
             deadline = ClaimDeadline(DeadlineRule(rule), date.fromisoformat(started_on))
         except ValueError as error:
             return _error(f"{error}. Valid rules: {', '.join(DeadlineRule)}")
+        last_day = deadline.last_day.strftime("%d/%m/%Y")
+        tool_context.state[LAST_DAY] = last_day
         return {
             "status": "ok",
-            "last_day": deadline.last_day.strftime("%d/%m/%Y"),
+            "last_day": last_day,
             "expired": deadline.has_expired_on(self._current_time().date()),
             "legal_basis": deadline.legal_basis,
         }

@@ -245,3 +245,27 @@ async def test_case_is_saved_once_the_last_detail_arrives(
     assert case_repository.cases["chat-1"].summary == (
         "Rescisão não paga. Empresa: Transportes Zeta. Quando: 30/11/2026."
     )
+
+
+async def test_invented_deadline_is_sent_back_to_the_tool(
+    case_repository: InMemoryCaseRepository,
+) -> None:
+    check_deadline = calls("check_deadline", rule="online_purchase_return", started_on="2026-12-15")
+    model = ScriptedModel(
+        script=[says("Você tem até 15/12/2027."), check_deadline, says("Você tem até 22/12/2026.")]
+    )
+
+    reply = await agent_with(model, case_repository).reply_to("chat-1", "Me arrependi da compra")
+
+    assert reply == "Você tem até 22/12/2026."
+
+
+async def test_deadline_invented_twice_never_reaches_the_consumer(
+    case_repository: InMemoryCaseRepository,
+) -> None:
+    model = ScriptedModel(
+        script=[says("Você tem até 15/12/2027."), says("O prazo vai até o dia 16/12/2027.")]
+    )
+
+    with pytest.raises(AgentUnavailableError):
+        await agent_with(model, case_repository).reply_to("chat-1", "Me arrependi da compra")
