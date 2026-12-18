@@ -1,11 +1,12 @@
 [project]
 name = "legal-intake-chatbot"
 version = "0.1.0"
-description = "An AI agent that does the first triage of consumer complaints for a legal team."
+description = "An AI agent that does the first triage of consumer and labor complaints and hands each case to a partner lawyer."
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.168,<1",
     "google-adk[db]==2.17.1",
+    "httpx>=0.28,<1",
     "litellm==1.114.1",
     "pydantic-settings>=2.14,<3",
     "python-dotenv>=1,<2",
@@ -18,7 +19,7 @@ dependencies = [
 postgres = ["asyncpg>=0.30"]
 
 [dependency-groups]
-dev = ["httpx>=0.28", "mypy==2.4.1", "pytest==9.2.0", "ruff==0.17.7"]
+dev = ["mypy==2.4.1", "pytest==9.2.0", "ruff==0.17.7"]
 
 [build-system]
 requires = ["setuptools>=68"]

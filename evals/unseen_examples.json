@@ -1,0 +1,85 @@
+[
+  {
+    "name": "wrong_phone_bill",
+    "messages": [
+      "Minha conta de celular veio com o dobro do valor do plano",
+      "É a Conecta Sul, na fatura de 05/12/2026"
+    ],
+    "expected_category": "improper_charge",
+    "expected_deadline": null
+  },
+  {
+    "name": "loan_debited_twice",
+    "messages": [
+      "O Banco Aurora está descontando da minha conta um empréstimo que eu não autorizei, desde outubro de 2026"
+    ],
+    "expected_category": "bank_abuse",
+    "expected_deadline": null
+  },
+  {
+    "name": "threatening_collector",
+    "messages": [
+      "Um cobrador da Recupera Já ameaçou contar minha dívida para os vizinhos em 10/12/2026"
+    ],
+    "expected_category": "abusive_collection",
+    "expected_deadline": null
+  },
+  {
+    "name": "broken_washing_machine",
+    "messages": [
+      "A máquina de lavar que comprei veio quebrada",
+      "Comprei na Eletro Vale e recebi em 10/12/2026"
+    ],
+    "expected_category": "defective_product",
+    "expected_deadline": "10/03/2027"
+  },
+  {
+    "name": "missing_gift",
+    "messages": [
+      "Paguei um videogame na Loja Pixel em 01/12/2026 e até agora não recebi nada"
+    ],
+    "expected_category": "undelivered_order",
+    "expected_deadline": null
+  },
+  {
+    "name": "delayed_flight",
+    "messages": [
+      "Meu voo da Asa Azul atrasou nove horas no dia 06/12/2026 e perdi uma reunião"
+    ],
+    "expected_category": "flight_problem",
+    "expected_deadline": null
+  },
+  {
+    "name": "missing_fgts",
+    "messages": [
+      "Saí da empresa Gráfica Sol em 10/10/2026 e descobri que nunca depositaram meu FGTS"
+    ],
+    "expected_category": "unpaid_severance",
+    "expected_deadline": "10/10/2028"
+  },
+  {
+    "name": "unpaid_night_shift",
+    "messages": [
+      "Trabalho de madrugada e não recebo adicional noturno",
+      "No Hospital Boa Vida, desde fevereiro de 2026"
+    ],
+    "expected_category": "unpaid_wages",
+    "expected_deadline": null
+  },
+  {
+    "name": "chemical_exposure",
+    "messages": [
+      "Mexo com produto químico sem luva nem máscara na Química Ômega desde junho de 2026"
+    ],
+    "expected_category": "unsafe_work",
+    "expected_deadline": null
+  },
+  {
+    "name": "price_question",
+    "messages": [
+      "Quanto custa o serviço de vocês?"
+    ],
+    "expected_category": null,
+    "expected_deadline": null
+  }
+]

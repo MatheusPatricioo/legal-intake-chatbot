@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from legal_intake_chatbot.domain.intake_case import ClaimCategory, IntakeCase
+from legal_intake_chatbot.domain.intake_case import ClaimArea, ClaimCategory, IntakeCase
 from legal_intake_chatbot.infrastructure.sql_database import create_tables
 from legal_intake_chatbot.infrastructure.sql_repositories import (
     SqlCaseRepository,
@@ -69,3 +69,18 @@ async def test_recorded_reply_is_found_by_its_message(engine: AsyncEngine) -> No
 
 async def test_new_message_has_no_reply_yet(engine: AsyncEngine) -> None:
     assert await SqlMessageLog(engine).find_reply("message-1") is None
+
+
+async def test_cases_of_an_area_come_newest_first(engine: AsyncEngine) -> None:
+    case_repository = SqlCaseRepository(engine)
+    older_case = case_about("Cobrança em dobro.")
+    newer_case = replace(
+        older_case, conversation_id="chat-2", registered_at=CURRENT_TIME + timedelta(hours=1)
+    )
+    labor_case = replace(
+        older_case, conversation_id="chat-3", category=ClaimCategory.UNPAID_SEVERANCE
+    )
+    for intake_case in (older_case, newer_case, labor_case):
+        await case_repository.save(intake_case)
+
+    assert await case_repository.find_by_area(ClaimArea.CONSUMER) == [newer_case, older_case]

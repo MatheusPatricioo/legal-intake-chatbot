@@ -89,8 +89,8 @@
     "messages": [
       "Fui demitido da Transportes Zeta em 30/11/2026 e não pagaram minha rescisão"
     ],
-    "expected_category": "labor",
-    "expected_deadline": null
+    "expected_category": "unpaid_severance",
+    "expected_deadline": "30/11/2028"
   },
   {
     "name": "unpaid_overtime",
@@ -98,7 +98,66 @@
       "Faço hora extra todo dia e não recebo",
       "Trabalho no Mercado Eta desde março de 2026"
     ],
-    "expected_category": "labor",
+    "expected_category": "unpaid_wages",
+    "expected_deadline": null
+  },
+  {
+    "name": "salary_account_fee",
+    "messages": [
+      "O Banco Exemplo cobra tarifa na minha conta-salário desde agosto de 2026"
+    ],
+    "expected_category": "bank_abuse",
+    "expected_deadline": null
+  },
+  {
+    "name": "tied_insurance",
+    "messages": [
+      "Fui pegar um empréstimo e me obrigaram a fazer um seguro junto",
+      "Foi o Banco Norte, em 04/12/2026"
+    ],
+    "expected_category": "bank_abuse",
+    "expected_deadline": null
+  },
+  {
+    "name": "endless_calls",
+    "messages": [
+      "A financeira Delta me liga vinte vezes por dia cobrando, até no meu trabalho, desde 01/12/2026"
+    ],
+    "expected_category": "abusive_collection",
+    "expected_deadline": null
+  },
+  {
+    "name": "no_signed_card",
+    "messages": [
+      "Trabalhei sem carteira assinada",
+      "Foi no Restaurante Teta, de janeiro a outubro de 2026"
+    ],
+    "expected_category": "unregistered_work",
+    "expected_deadline": null
+  },
+  {
+    "name": "fake_contractor",
+    "messages": [
+      "A Agência Iota me obrigou a abrir PJ, mas tenho horário e chefe como todo mundo. Estou lá desde maio de 2026"
+    ],
+    "expected_category": "unregistered_work",
+    "expected_deadline": null
+  },
+  {
+    "name": "work_accident",
+    "messages": [
+      "Machuquei a mão numa máquina da Metalúrgica Capa em 25/11/2026 e a empresa não abriu a CAT"
+    ],
+    "expected_category": "unsafe_work",
+    "expected_deadline": null
+  },
+  {
+    "name": "humiliating_boss",
+    "messages": [
+      "Meu chefe me humilha na frente de todo mundo",
+      "É na Lojas Lambda, desde setembro de 2026"
+    ],
+    "expected_category": "workplace_harassment",
     "expected_deadline": null
   },
   {
