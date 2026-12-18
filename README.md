@@ -47,7 +47,7 @@ flowchart LR
 | SQL with async SQLAlchemy | [`sql_repositories.py`](src/legal_intake_chatbot/infrastructure/sql_repositories.py) |
 | Docker image shaped for Cloud Run | [`Dockerfile`](Dockerfile) |
 | CI with tests, types, lint and security scans | [`ci.yml`](.github/workflows/ci.yml), which calls my [ci-templates](https://github.com/MatheusPatricioo/ci-templates) |
-| One branch per feature, merged through a pull request | [pull requests](https://github.com/MatheusPatricioo/legal-intake-chatbot/pulls?q=is%3Apr) |
+| Feature branches, and a pull request that waits for the CI | [pull requests](https://github.com/MatheusPatricioo/legal-intake-chatbot/pulls?q=is%3Apr) |
 
 ## Layers
 
