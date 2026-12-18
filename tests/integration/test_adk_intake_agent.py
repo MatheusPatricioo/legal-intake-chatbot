@@ -167,10 +167,14 @@ async def test_model_that_claims_a_case_it_never_saved_is_told_to_save_it(
     assert "chat-1" in case_repository.cases
 
 
+@pytest.mark.parametrize(
+    "false_claim",
+    ["Já está registrado.", "Salvamos seu caso.", "Os advogados analisarão o que aconteceu."],
+)
 async def test_false_claim_of_a_saved_case_never_reaches_the_consumer(
-    case_repository: InMemoryCaseRepository,
+    case_repository: InMemoryCaseRepository, false_claim: str
 ) -> None:
-    model = ScriptedModel(script=[says("Registrei o seu caso!"), says("Já está registrado.")])
+    model = ScriptedModel(script=[says("Registrei o seu caso!"), says(false_claim)])
 
     with pytest.raises(AgentUnavailableError):
         await agent_with(model, case_repository).reply_to("chat-1", "Não pagaram a rescisão")

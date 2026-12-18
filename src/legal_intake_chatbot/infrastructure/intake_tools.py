@@ -48,7 +48,10 @@ class IntakeTools:
             return _error(f"{error}. Valid categories: {', '.join(ClaimCategory)}")
         tool_context.state[CASE_SAVED] = True
         if category == ClaimCategory.DEFECTIVE_PRODUCT:
-            return {"status": "ok", "next_step": "call check_deadline and tell the last day"}
+            return {
+                "status": "ok",
+                "next_step": "use check_deadline agora e diga a data final à pessoa",
+            }
         return {"status": "ok"}
 
     def check_deadline(self, rule: str, started_on: str) -> dict[str, object]:

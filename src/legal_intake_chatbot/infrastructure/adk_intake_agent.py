@@ -45,7 +45,8 @@ Regras:
 
 
 CLAIM_OF_A_SAVED_CASE = re.compile(
-    r"\b(registrei|registrad[ao]|salvei|salv[ao]|vou registrar|(vai|irá) analisar|analisará)\b",
+    r"\b(registr(ei|amos|ad[ao])|salv(ei|amos|[ao])|vou registrar"
+    r"|(vai|vão|irá|irão) analisar|analisar(á|ão))\b",
     re.IGNORECASE,
 )
 SAVE_REMINDER = (
