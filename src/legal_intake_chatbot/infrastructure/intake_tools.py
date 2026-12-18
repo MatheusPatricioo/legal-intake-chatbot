@@ -1,14 +1,30 @@
 from collections.abc import Callable
+from dataclasses import asdict
 from datetime import date, datetime
 
 from google.adk.tools.tool_context import ToolContext
 
 from legal_intake_chatbot.application.register_case import RegisterCase
+from legal_intake_chatbot.domain.case_report import CaseReport
 from legal_intake_chatbot.domain.claim_deadline import ClaimDeadline, DeadlineRule
 from legal_intake_chatbot.domain.intake_case import ClaimCategory
 
 CASE_SAVED = "case_saved"
 """In the session state: whether this conversation already has a saved case."""
+
+REPORT = "report"
+QUESTION_ABOUT = {
+    "what_happened": "o que aconteceu?",
+    "company": "qual é o nome da empresa?",
+    "when": "quando isso aconteceu?",
+}
+SAY_GOODBYE = "Diga que o caso foi registrado e que a equipe jurídica vai analisar."
+NEXT_STEP_AFTER = {
+    ClaimCategory.DEFECTIVE_PRODUCT: (
+        "Use a ferramenta check_deadline e diga à pessoa que o caso foi registrado e qual é a "
+        "data final."
+    ),
+}
 
 
 class IntakeTools:
@@ -21,10 +37,16 @@ class IntakeTools:
         self._register_case = register_case
         self._current_time = current_time
 
-    async def save_case(
-        self, category: str, summary: str, tool_context: ToolContext
+    async def update_report(
+        self,
+        tool_context: ToolContext,
+        category: str = "other",
+        what_happened: str = "",
+        company: str = "",
+        when: str = "",
     ) -> dict[str, object]:
-        """Saves the consumer's case for the legal team. Call it again to correct the case.
+        """Writes down what the person told. Call it after every message with news about the
+        problem, then follow the next_step it returns. It saves the case once it is complete.
 
         Args:
             category: One of:
@@ -36,23 +58,30 @@ class IntakeTools:
                 flight_problem: voo cancelado ou atrasado, mala perdida;
                 labor: problema com o empregador, rescisão, hora extra;
                 other: nenhuma das anteriores.
-            summary: What happened, with which company and when, in Portuguese, without
-                name, CPF, phone or e-mail.
+            what_happened: The problem in one short sentence in Portuguese. Empty if not told.
+            company: The company's name, as the person wrote it. Empty if not told.
+            when: The date or period, as the person wrote it. Empty if not told.
         """
         try:
-            # The conversation comes from the session, so the model cannot touch another one.
-            await self._register_case.execute(
-                tool_context.session.id, ClaimCategory(category), summary
-            )
-        except ValueError as error:
-            return _error(f"{error}. Valid categories: {', '.join(ClaimCategory)}")
-        tool_context.state[CASE_SAVED] = True
-        if category == ClaimCategory.DEFECTIVE_PRODUCT:
+            claim_category = ClaimCategory(category)
+        except ValueError:
+            return _error(f"Valid categories: {', '.join(ClaimCategory)}")
+        report = CaseReport(**tool_context.state.get(REPORT, {})).updated_with(
+            CaseReport(what_happened, company, when)
+        )
+        tool_context.state[REPORT] = asdict(report)
+        missing_details = report.missing_details()
+        if missing_details:
+            question = QUESTION_ABOUT[missing_details[0]]
             return {
-                "status": "ok",
-                "next_step": "use check_deadline agora e diga a data final à pessoa",
+                "status": "incomplete",
+                "missing_details": list(missing_details),
+                "next_step": f"Pergunte à pessoa: {question}",
             }
-        return {"status": "ok"}
+        # The conversation comes from the session, so the model cannot touch another one.
+        await self._register_case.execute(tool_context.session.id, claim_category, report.summary())
+        tool_context.state[CASE_SAVED] = True
+        return {"status": "saved", "next_step": NEXT_STEP_AFTER.get(claim_category, SAY_GOODBYE)}
 
     def check_deadline(self, rule: str, started_on: str) -> dict[str, object]:
         """Computes the last day to complain about a defective product or to return an online

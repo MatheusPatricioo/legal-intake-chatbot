@@ -7,7 +7,7 @@ from google.adk.agents.callback_context import CallbackContext
 from google.adk.models.llm_response import LlmResponse
 from google.genai import types
 
-TOOL_NAME = re.compile(r"\b(save_case|check_deadline)\b", re.IGNORECASE)
+TOOL_NAME = re.compile(r"\b(update_report|check_deadline)\b", re.IGNORECASE)
 
 
 def make_written_tool_call(
@@ -40,6 +40,6 @@ def _first_json_object_in(text: str) -> dict[str, object]:
         json_object, _ = json.JSONDecoder().raw_decode(text[start:])
     except json.JSONDecodeError:
         return {}
-    # Either {"category": ...} or {"name": "save_case", "arguments": {"category": ...}}.
+    # Either {"category": ...} or {"name": "update_report", "arguments": {"category": ...}}.
     arguments = json_object.get("arguments", json_object)
     return arguments if isinstance(arguments, dict) else {}
