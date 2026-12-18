@@ -125,3 +125,74 @@ async def test_empty_answer_is_not_sent_to_the_consumer(
 
     with pytest.raises(AgentUnavailableError):
         await agent.reply_to("chat-1", "Oi")
+
+
+@pytest.mark.parametrize(
+    "tool_call_as_text",
+    [
+        'save_case {"category": "labor", "summary": "Rescisão não paga."}',
+        'Vou registrar.\nSave_case({"category": "labor", "summary": "Rescisão não paga."})',
+        '{"name": "save_case", "arguments": {"category": "labor", "summary": "Rescisão."}}',
+    ],
+)
+async def test_tool_call_written_as_text_is_executed(
+    case_repository: InMemoryCaseRepository, tool_call_as_text: str
+) -> None:
+    model = ScriptedModel(script=[says(tool_call_as_text), says("Registrado!")])
+
+    reply = await agent_with(model, case_repository).reply_to("chat-1", "Não pagaram a rescisão")
+
+    assert reply == "Registrado!"
+    assert case_repository.cases["chat-1"].category is ClaimCategory.LABOR
+
+
+async def test_tool_call_cut_in_the_middle_is_not_sent_to_the_consumer(
+    case_repository: InMemoryCaseRepository,
+) -> None:
+    model = ScriptedModel(script=[says('save_case {"category": "labor", "summ')])
+
+    with pytest.raises(AgentUnavailableError):
+        await agent_with(model, case_repository).reply_to("chat-1", "Não pagaram a rescisão")
+
+
+async def test_model_that_claims_a_case_it_never_saved_is_told_to_save_it(
+    case_repository: InMemoryCaseRepository,
+) -> None:
+    save_case = calls("save_case", category="labor", summary="Rescisão não paga.")
+    model = ScriptedModel(script=[says("Registrei o seu caso!"), save_case, says("Registrado.")])
+
+    reply = await agent_with(model, case_repository).reply_to("chat-1", "Não pagaram a rescisão")
+
+    assert reply == "Registrado."
+    assert "chat-1" in case_repository.cases
+
+
+async def test_false_claim_of_a_saved_case_never_reaches_the_consumer(
+    case_repository: InMemoryCaseRepository,
+) -> None:
+    model = ScriptedModel(script=[says("Registrei o seu caso!"), says("Já está registrado.")])
+
+    with pytest.raises(AgentUnavailableError):
+        await agent_with(model, case_repository).reply_to("chat-1", "Não pagaram a rescisão")
+
+
+async def test_case_saved_in_an_earlier_message_can_be_mentioned(
+    case_repository: InMemoryCaseRepository,
+) -> None:
+    save_case = calls("save_case", category="labor", summary="Rescisão não paga.")
+    model = ScriptedModel(script=[save_case, says("Registrado."), says("Seu caso foi salvo.")])
+    agent = agent_with(model, case_repository)
+    await agent.reply_to("chat-1", "Não pagaram a rescisão")
+
+    assert await agent.reply_to("chat-1", "Salvou mesmo?") == "Seu caso foi salvo."
+
+
+async def test_defective_product_leads_the_model_to_the_deadline(
+    case_repository: InMemoryCaseRepository,
+) -> None:
+    save_case = calls("save_case", category="defective_product", summary="Geladeira parou.")
+    model = ScriptedModel(script=[save_case, says("Registrado.")])
+
+    await agent_with(model, case_repository).reply_to("chat-1", "A geladeira parou")
+
+    assert "check_deadline" in str(last_tool_result(model)["next_step"])

@@ -7,6 +7,9 @@ from legal_intake_chatbot.application.register_case import RegisterCase
 from legal_intake_chatbot.domain.claim_deadline import ClaimDeadline, DeadlineRule
 from legal_intake_chatbot.domain.intake_case import ClaimCategory
 
+CASE_SAVED = "case_saved"
+"""In the session state: whether this conversation already has a saved case."""
+
 
 class IntakeTools:
     """What the model may do. ADK shows it the signature and docstring of each method.
@@ -24,8 +27,15 @@ class IntakeTools:
         """Saves the consumer's case for the legal team. Call it again to correct the case.
 
         Args:
-            category: One of improper_charge, defective_product, undelivered_order,
-                undue_credit_listing, flight_problem, labor, other.
+            category: One of:
+                undue_credit_listing: nome negativado, sujo, no Serasa ou SPC, even when the
+                    debt is paid or unknown;
+                improper_charge: cobrança em dobro ou de algo não contratado;
+                defective_product: produto com defeito;
+                undelivered_order: compra que não chegou;
+                flight_problem: voo cancelado ou atrasado, mala perdida;
+                labor: problema com o empregador, rescisão, hora extra;
+                other: nenhuma das anteriores.
             summary: What happened, with which company and when, in Portuguese, without
                 name, CPF, phone or e-mail.
         """
@@ -36,10 +46,14 @@ class IntakeTools:
             )
         except ValueError as error:
             return _error(f"{error}. Valid categories: {', '.join(ClaimCategory)}")
+        tool_context.state[CASE_SAVED] = True
+        if category == ClaimCategory.DEFECTIVE_PRODUCT:
+            return {"status": "ok", "next_step": "call check_deadline and tell the last day"}
         return {"status": "ok"}
 
     def check_deadline(self, rule: str, started_on: str) -> dict[str, object]:
-        """Computes the last day the consumer has to complain. Never compute it yourself.
+        """Computes the last day to complain about a defective product or to return an online
+        purchase. Useless for any other problem. Never compute the date yourself.
 
         Args:
             rule: One of online_purchase_return (changed their mind about an online purchase),
