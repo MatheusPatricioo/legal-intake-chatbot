@@ -1,14 +1,22 @@
 # Legal Intake Chatbot
 
-An AI agent that does the first triage of consumer and labor complaints. It asks what happened,
-with which company and when, classifies the case, tells the legal deadline when there is one,
-and saves everything for the legal team.
+[![CI](https://github.com/MatheusPatricioo/legal-intake-chatbot/actions/workflows/ci.yml/badge.svg)](https://github.com/MatheusPatricioo/legal-intake-chatbot/actions/workflows/ci.yml)
 
-Built with Python, [Google ADK](https://adk.dev), FastAPI and SQLAlchemy. It runs for free on a
-local model (Ollama) and switches to Gemini or Vertex AI by configuration.
+An AI agent that does the first triage of consumer and labor complaints, in Portuguese. It asks
+what happened, with which company and when, classifies the case, tells the legal deadline and the
+documents to gather, and hands everything to the right partner lawyer.
 
-> A study project. It gives no legal advice, and the deadlines it knows are only the ones in
-> articles 26 and 49 of the Brazilian Consumer Code (CDC).
+![A consumer case, a labor case, and what the lawyers receive](docs/demo.gif)
+
+*A real run with a 7B model on a home GPU. Only the waiting times were shortened. The CPF typed in
+the first message is fake, and it never reaches the model, the database or the logs.*
+
+**The idea behind it: the model talks, the code decides.** A language model is good at
+understanding "fui demitido e não me pagaram" and bad at dates, rules and saying only what is
+true. So the model reads and writes, and plain, tested Python does the rest.
+
+> A study project inspired by the intake of legal tech companies, and not linked to any of them.
+> It gives no legal advice.
 
 ## How a message flows
 
@@ -21,7 +29,25 @@ flowchart LR
   G -- "update_report" --> R["RegisterCase"]
   G -- "check_deadline" --> D["ClaimDeadline"]
   R --> DB[("SQLite or PostgreSQL<br/>cases, sessions, messages")]
+  R -- "outbound webhook" --> L["Partner lawyer<br/>consumer or labor"]
+  G --> C["Reply check<br/>blocks what is not true"]
+  C --> W
 ```
+
+## Techniques, and where they are
+
+| Technique | Where |
+| --- | --- |
+| AI agent with tool calling (Google ADK) | [`adk_intake_agent.py`](src/legal_intake_chatbot/infrastructure/adk_intake_agent.py), [`intake_tools.py`](src/legal_intake_chatbot/infrastructure/intake_tools.py) |
+| Structured output to make a small model use its tools | [`model_callbacks.py`](src/legal_intake_chatbot/infrastructure/model_callbacks.py) |
+| Guardrail against false statements | [`reply_check.py`](src/legal_intake_chatbot/infrastructure/reply_check.py) |
+| Webhooks and REST with JSON, in and out (FastAPI, httpx) | [`webhook_api.py`](src/legal_intake_chatbot/infrastructure/webhook_api.py), [`partner_lawyer_webhook.py`](src/legal_intake_chatbot/infrastructure/partner_lawyer_webhook.py) |
+| Personal data masking (LGPD) | [`personal_data.py`](src/legal_intake_chatbot/domain/personal_data.py), [`masked_logging.py`](src/legal_intake_chatbot/infrastructure/masked_logging.py) |
+| Evaluation of the real model, with numbers | [`evals/`](evals) |
+| SQL with async SQLAlchemy | [`sql_repositories.py`](src/legal_intake_chatbot/infrastructure/sql_repositories.py) |
+| Docker image shaped for Cloud Run | [`Dockerfile`](Dockerfile) |
+| CI with tests, types, lint and security scans | [`ci.yml`](.github/workflows/ci.yml), which calls my [ci-templates](https://github.com/MatheusPatricioo/ci-templates) |
+| One branch per feature, merged through a pull request | [pull requests](https://github.com/MatheusPatricioo/legal-intake-chatbot/pulls?q=is%3Apr) |
 
 ## Layers
 
@@ -29,26 +55,76 @@ Dependencies point inwards: infrastructure → application → domain.
 
 | Layer | What it does |
 | --- | --- |
-| `domain` | The rules, in plain Python: case categories, missing details, deadlines, personal data masking |
+| `domain` | The rules, in plain Python: case categories and areas, missing details, deadlines, documents, personal data masking |
 | `application` | The use cases (`AnswerMessage`, `RegisterCase`) and the ports they need |
-| `infrastructure` | ADK agent and tools, webhook, database, logs, settings |
+| `infrastructure` | ADK agent and tools, webhooks, database, logs, settings |
 | `main.py` | Puts the concrete pieces together |
 
-## Decisions
+The ports are what make the tests fast: a scripted model replaces the real one, and the real ADK
+agent, tools and session run around it.
 
-- **The model talks, the code decides.** The model writes down each detail it hears
-  (`update_report`); the code knows which one is missing and saves the case once it is complete.
-  Dates are computed by the code, and the conversation a tool may change comes from the session.
-- **The agent cannot state what is not true.** In the first real tests the model said a case was
-  registered without saving it, and made up legal deadlines. Now each reply is checked against
-  the session: the model gets one chance to correct it, and then the message is not sent.
-- **Tool calls written as text are executed.** Small models sometimes write the call in the
-  message. An ADK after-model callback turns it into a real one.
-- **Each message is answered once.** Chat platforms deliver a message again on a timeout, so
-  the reply is stored by `message_id`.
+## What it triages
+
+| Area | Cases |
+| --- | --- |
+| Consumer | Undue credit listing, improper charge, bank abuse, abusive collection, defective product, undelivered order, flight problem |
+| Labor | Unpaid severance, unpaid wages or overtime, unregistered work, unsafe work, harassment |
+
+Deadlines it knows, always computed by the code:
+
+| Situation | Deadline | Source |
+| --- | --- | --- |
+| Return of an online purchase | 7 days | Consumer Code (CDC), art. 49 |
+| Defect in a non-durable product | 30 days | CDC, art. 26, I |
+| Defect in a durable product | 90 days | CDC, art. 26, II |
+| Labor lawsuit after leaving the job | 2 years | Constitution, art. 7, XXIX |
+
+## What went wrong, and what I did
+
+Each rule below exists because the real model did the opposite in a test.
+
+- **It chatted and forgot to write the case down.** Asking harder in the prompt only moved the
+  failures around. Now, until the case is saved, the first answer to every message must follow
+  a JSON schema, which a callback turns into the tool call. This took the evaluation from 15 to
+  20 of 22.
+- **It said "your case is registered" without saving it.** Each reply is checked against the
+  session. The model gets one chance to correct itself, and a false reply is never sent.
+- **It invented a legal deadline** ("30 days", when the law gives two years). The code now reads
+  the date, computes the deadline and writes that sentence itself. A vague date gives no deadline.
+- **It could not be trusted to know when a case is complete.** The code knows which detail is
+  missing and saves the case when there is none.
+
+Other decisions:
+
+- **Each message is answered once.** Chat platforms deliver a message again on a timeout, so the
+  reply is stored by `message_id`.
+- **The case is saved before the handoff.** If the partner's system is down, the case is kept and
+  the failure is logged.
 - **Failures answer 503**, so the platform tries again, and a loop of tool calls is interrupted.
-- **Personal data (LGPD).** CPF, phone and e-mail are masked before the model, the database and
-  the logs. Names and addresses are not detected: the agent is told not to ask for them.
+
+## Evaluation
+
+```shell
+python -m evals.run_triage_eval                                        # 22 conversations
+python -m evals.run_triage_eval --examples evals/unseen_examples.json  # 10 more
+```
+
+Each conversation runs on the real model. It checks the saved category, the deadline told to the
+person, and that nothing is saved when there is no case yet. With `qwen2.5:7b`, on the 22:
+
+| Version | Right |
+| --- | --- |
+| Model free to choose when to call a tool | 17/22 |
+| Missing details repeated in the instructions (discarded) | 15/22 |
+| Report required by a JSON schema | 20/22 |
+| Date read and deadline written by the code | 21/22 |
+
+The mistake left is an insurance forced together with a loan, saved as an improper charge instead
+of bank abuse: the right area, the wrong category.
+
+Those 22 guided the changes, so they flatter the result. The other 10 were written afterwards, and
+the first run got **9/10**. The miss was an invented deadline, which led to the last line of the
+table; they now pass 10/10, but that second number is no longer a surprise test.
 
 ## Running
 
@@ -62,49 +138,34 @@ Copy-Item .env.example .env      # then fill in WEBHOOK_TOKEN
 uvicorn --factory legal_intake_chatbot.main:create_app --port 8080
 ```
 
-In another terminal, `python demo/chat.py` opens a chat. Or call the webhook directly:
+In another terminal, `python demo/chat.py` opens a chat. Or call the API directly:
 
 ```shell
 curl http://127.0.0.1:8080/webhooks/messages \
   -H "X-Webhook-Token: $WEBHOOK_TOKEN" -H "Content-Type: application/json" \
   -d '{"message_id": "1", "conversation_id": "chat-1", "text": "Meu voo foi cancelado"}'
+
+curl "http://127.0.0.1:8080/cases?area=labor" -H "X-Webhook-Token: $WEBHOOK_TOKEN"
 ```
 
-To use Gemini, change `MODEL_NAME` and the credentials in `.env` (see `.env.example`).
+Set `PARTNER_WEBHOOK_URL` to send each finished case to another system. To use Gemini or
+Vertex AI, change `MODEL_NAME` and the credentials in `.env` (see `.env.example`).
 
-## Quality
-
-```shell
-pytest                          # a scripted model, no network
-ruff check . && mypy
-python -m evals.run_triage_eval # the real model, about a minute and a half
-```
-
-The evaluation runs 15 example conversations and checks the saved category, the deadline told to
-the consumer, and that nothing is saved when there is no case yet. With `qwen2.5:7b`:
-
-| Version | Right |
-| --- | --- |
-| First version | 8/15 |
-| Clearer tool descriptions, written tool calls recovered | 10/15 |
-| Worked example in the instructions (discarded) | 5/15 |
-| The code decides when the case is complete | 11/15 |
-| Invented deadlines sent back to the tool | 12/15 |
-
-In the three mistakes left the model failed to finish the triage, and no false reply went out. The same
-examples guided the changes, so expect a little less on new conversations.
-
-## Deploying to Cloud Run
-
-The `Dockerfile` reads the port from `PORT` and runs without root. A deploy needs `DATABASE_URL`
-pointing to PostgreSQL (Cloud SQL), because the container's disk is temporary, and a hosted
-model, because there is no Ollama there. Keep `WEBHOOK_TOKEN` in Secret Manager. This has not
-been deployed yet.
+Checks: `pytest`, `ruff check .` and `mypy`. The tests use no network and no real model.
 
 ## Known limits
 
-- The webhook answers only after the model does. Under real load, accept the message at once,
-  put it in a queue and send the reply through the platform's API.
+- **Not deployed.** The `Dockerfile` follows what Cloud Run expects (port from `PORT`, no root),
+  but the image was never built or published. It would need PostgreSQL, a hosted model and the
+  tokens in Secret Manager.
+- **Gemini, Vertex AI and PostgreSQL were never tested here.** The code only has the switches.
+- The webhook answers only after the model does. Under real load, accept the message at once, put
+  it in a queue and send the reply through the platform's API.
+- A failed handoff is logged but not sent again. An outbox table would fix it.
+- One token protects both the chat webhook and the list of cases. Real use needs separate ones.
+- Masking covers CPF, phone and e-mail. Names and addresses are not detected; the agent is told
+  not to ask for them.
 - The reply check looks for known phrases, so an unusual wording may escape it.
-- Tables are created at startup. Use Alembic once a column has to change.
-- The payload is generic. Each platform (ChatGuru, Typebot) needs a small adapter for its format.
+- The documents are a starting list I wrote, and the labor deadline ignores the notice period.
+  Both need a lawyer's review.
+- The payload is generic. Each platform (ChatGuru, Typebot) needs a small adapter.
