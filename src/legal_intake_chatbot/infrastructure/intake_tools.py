@@ -54,7 +54,7 @@ class IntakeTools:
             return _error(f"{error}. Valid rules: {', '.join(DeadlineRule)}")
         return {
             "status": "ok",
-            "last_day": deadline.last_day.isoformat(),
+            "last_day": deadline.last_day.strftime("%d/%m/%Y"),
             "expired": deadline.has_expired_on(self._current_time().date()),
             "legal_basis": deadline.legal_basis,
         }

@@ -91,7 +91,7 @@ async def test_model_reads_the_deadline_computed_by_the_code(
 
     assert last_tool_result(model) == {
         "status": "ok",
-        "last_day": "2026-12-22",
+        "last_day": "22/12/2026",
         "expired": False,
         "legal_basis": "CDC, art. 49",
     }
