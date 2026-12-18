@@ -1,3 +1,5 @@
+from datetime import date
+
 import pytest
 
 from legal_intake_chatbot.domain.case_report import CaseReport
@@ -34,3 +36,13 @@ def test_summary_tells_the_whole_case(complete_report: CaseReport) -> None:
     assert complete_report.summary() == (
         "Geladeira parou de gelar. Empresa: Casa Fria. Quando: 01/12/2026."
     )
+
+
+@pytest.mark.parametrize("when", ["saí em 30/11/2026", "2026-11-30"])
+def test_exact_date_is_read_from_the_words_of_the_person(when: str) -> None:
+    assert CaseReport(when=when).exact_date() == date(2026, 11, 30)
+
+
+@pytest.mark.parametrize("when", ["", "mês passado", "31/02/2026"])
+def test_vague_or_impossible_date_is_not_guessed(when: str) -> None:
+    assert CaseReport(when=when).exact_date() is None

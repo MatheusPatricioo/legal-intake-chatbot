@@ -8,3 +8,5 @@ class Settings(BaseSettings):
     webhook_token: SecretStr
     model_name: str = "ollama_chat/qwen2.5:7b"
     database_url: str = "sqlite+aiosqlite:///./intake.sqlite3"
+    partner_webhook_url: str = ""
+    partner_webhook_token: SecretStr = SecretStr("")
