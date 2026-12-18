@@ -34,20 +34,102 @@ flowchart LR
   C --> W
 ```
 
-## Techniques, and where they are
+## Concepts, and how this project uses them
 
-| Technique | Where |
-| --- | --- |
-| AI agent with tool calling (Google ADK) | [`adk_intake_agent.py`](src/legal_intake_chatbot/infrastructure/adk_intake_agent.py), [`intake_tools.py`](src/legal_intake_chatbot/infrastructure/intake_tools.py) |
-| Structured output to make a small model use its tools | [`model_callbacks.py`](src/legal_intake_chatbot/infrastructure/model_callbacks.py) |
-| Guardrail against false statements | [`reply_check.py`](src/legal_intake_chatbot/infrastructure/reply_check.py) |
-| Webhooks and REST with JSON, in and out (FastAPI, httpx) | [`webhook_api.py`](src/legal_intake_chatbot/infrastructure/webhook_api.py), [`partner_lawyer_webhook.py`](src/legal_intake_chatbot/infrastructure/partner_lawyer_webhook.py) |
-| Personal data masking (LGPD) | [`personal_data.py`](src/legal_intake_chatbot/domain/personal_data.py), [`masked_logging.py`](src/legal_intake_chatbot/infrastructure/masked_logging.py) |
-| Evaluation of the real model, with numbers | [`evals/`](evals) |
-| SQL with async SQLAlchemy | [`sql_repositories.py`](src/legal_intake_chatbot/infrastructure/sql_repositories.py) |
-| Docker image shaped for Cloud Run | [`Dockerfile`](Dockerfile) |
-| CI with tests, types, lint and security scans | [`ci.yml`](.github/workflows/ci.yml), which calls my [ci-templates](https://github.com/MatheusPatricioo/ci-templates) |
-| Feature branches, and a pull request that waits for the CI | [pull requests](https://github.com/MatheusPatricioo/legal-intake-chatbot/pulls?q=is%3Apr) |
+### Python service
+
+**What it is.** A program that stays running and answers requests from other systems.
+
+**Here.** FastAPI receives the messages, and [`main.py`](src/legal_intake_chatbot/main.py) puts the
+pieces together. The rules are plain Python, with no framework, so they are easy to test.
+
+### AI agent with tool calling (Google ADK)
+
+**What it is.** A model alone only writes text. An agent also has tools: functions of our code that
+it may ask to run. The model chooses the tool and its arguments, and our code does the work. ADK is
+Google's library that runs this loop and keeps the conversation.
+
+**Here.** There are two tools, in [`intake_tools.py`](src/legal_intake_chatbot/infrastructure/intake_tools.py):
+`update_report` writes down what the person told, and `check_deadline` computes a legal deadline.
+The agent is in [`adk_intake_agent.py`](src/legal_intake_chatbot/infrastructure/adk_intake_agent.py).
+
+### Structured output
+
+**What it is.** Making the model answer in a fixed JSON format instead of free text.
+
+**Here.** The small model often forgot to call the tool. Until the case is saved, its first answer to
+each message must be the report as JSON, and the code turns that into the tool call:
+[`model_callbacks.py`](src/legal_intake_chatbot/infrastructure/model_callbacks.py).
+
+### Guardrails
+
+**What it is.** Checks in code between the model and the person, because a model can sound sure and
+be wrong.
+
+**Here.** [`reply_check.py`](src/legal_intake_chatbot/infrastructure/reply_check.py) stops a reply that
+says a case was saved when it was not, or that invents a deadline.
+
+### Evaluating the model
+
+**What it is.** Normal tests check code, which always gives the same answer. An evaluation runs the
+real model on example conversations and counts how many it gets right.
+
+**Here.** [`evals/`](evals) has 32 conversations with the expected result. It shows whether a change
+helped or hurt. The numbers are [below](#evaluation).
+
+### Open-source model, self-hosted
+
+**What it is.** Running the model on your own machine instead of paying for an API. The data stays
+at home and it is free, but the model is smaller and makes more mistakes.
+
+**Here.** `qwen2.5:7b` runs on Ollama. Changing `MODEL_NAME` switches to Gemini.
+*Not done yet: a run with Gemini or Vertex AI.*
+
+### REST, webhooks and JSON
+
+**What it is.** With a REST API, one system asks another for something. With a webhook, the other
+system warns you when something happens. Both usually carry JSON.
+
+**Here.** The chat platform calls our webhook for each message, and we call the partner lawyer's
+webhook for each finished case. `GET /cases` lists them. See
+[`webhook_api.py`](src/legal_intake_chatbot/infrastructure/webhook_api.py) and
+[`partner_lawyer_webhook.py`](src/legal_intake_chatbot/infrastructure/partner_lawyer_webhook.py).
+A repeated message gets the same reply, because platforms send again after a timeout.
+*Not done yet: an adapter for a real platform, such as ChatGuru or Typebot.*
+
+### Relational database (SQL)
+
+**What it is.** Data in tables, with keys that keep it consistent and indexes that make searches fast.
+
+**Here.** One table has a case per conversation, with an index on the category, and another has the
+answered messages: [`sql_database.py`](src/legal_intake_chatbot/infrastructure/sql_database.py). It runs on
+SQLite. *Not done yet: a run with PostgreSQL, and migrations.*
+
+### Personal data (LGPD)
+
+**What it is.** The Brazilian data protection law. In practice: collect only what you need, and
+protect it.
+
+**Here.** CPF, phone and e-mail are masked before the model, the database and the logs:
+[`personal_data.py`](src/legal_intake_chatbot/domain/personal_data.py). The bot never asks for them.
+*Not done yet: names and addresses are not detected, and nothing deletes old data.*
+
+### Docker and Google Cloud
+
+**What it is.** Docker packs the program with everything it needs. Cloud Run runs that package and
+starts more copies when there is more traffic. Cloud SQL is the managed database.
+
+**Here.** The [`Dockerfile`](Dockerfile) reads the port from `PORT` and does not run as root, as Cloud
+Run expects. *Not done yet: building the image and deploying it.*
+
+### Safe changes: branches, pull requests and CI
+
+**What it is.** Each change is made apart from the main code, and automatic checks run before it
+gets in.
+
+**Here.** The [CI](.github/workflows/ci.yml) runs tests, types, lint and security scans on each
+[pull request](https://github.com/MatheusPatricioo/legal-intake-chatbot/pulls?q=is%3Apr). Settings and
+secrets come from environment variables, never from the code.
 
 ## Layers
 
