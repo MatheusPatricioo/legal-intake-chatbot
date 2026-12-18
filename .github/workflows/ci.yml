@@ -1,0 +1,22 @@
+# Runs on every push to main and pull request the shared checks of ci-templates: secrets in
+# the code and its history, insecure code and vulnerable dependencies, then lint with the
+# security rules (ruff), types (mypy strict), installed packages (pip-audit) and the tests.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    uses: MatheusPatricioo/ci-templates/.github/workflows/security.yml@v1
+
+  python:
+    uses: MatheusPatricioo/ci-templates/.github/workflows/python.yml@v1
+    with:
+      python-version: "3.12"
+      install-command: pip install . --group dev
